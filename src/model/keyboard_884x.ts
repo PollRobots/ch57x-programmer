@@ -111,13 +111,13 @@ function parseLedMode(value: string): LedMode | undefined {
     } else {
       const parsedColor = parseLedColorValue(color);
       if (parsedColor) {
-        if (collator.compare("Shock", mode)) {
+        if (collator.compare("Shock", mode) === 0) {
           return { type: "Shock", color: parsedColor };
         }
-        if (collator.compare("Shock2", mode)) {
+        if (collator.compare("Shock2", mode) === 0) {
           return { type: "Shock2", color: parsedColor };
         }
-        if (collator.compare("Press", mode)) {
+        if (collator.compare("Press", mode) === 0) {
           return { type: "Press", color: parsedColor };
         }
       }

@@ -58,6 +58,26 @@ const layertab = cva(
   }
 );
 
+const DEVICE_LAYOUTS_STORAGE_KEY = "ch57x.deviceLayouts";
+
+function deviceStorageKey(device: HIDDevice): string {
+  return (
+    (device as HIDDevice & { serialNumber?: string }).serialNumber ||
+    `${device.vendorId.toString(16)}:${device.productId.toString(16)}`
+  );
+}
+
+function loadSavedDeviceLayout(device: HIDDevice): KeyLayout | undefined {
+  try {
+    const raw = localStorage.getItem(DEVICE_LAYOUTS_STORAGE_KEY);
+    if (!raw) return undefined;
+    const map = JSON.parse(raw) as Record<string, KeyLayout>;
+    return map[deviceStorageKey(device)];
+  } catch {
+    return undefined;
+  }
+}
+
 export function App() {
   const { settings, changeSettings } = useSettings();
   const [originPreference, setOriginPreference] =
@@ -226,33 +246,53 @@ export function App() {
     }
 
     if (!workingDevice.opened) {
-      workingDevice
-        .open()
-        .then(() => {
-          if ((workingDevice.productId & 0x884f) === workingDevice.productId) {
-            setKeyboardDevice(prev =>
-              prev.device !== workingDevice
-                ? {
-                    keyboard: makeKeyboard884x(),
-                    device: workingDevice,
-                  }
-                : prev
-            );
-          }
-          if (workingDevice.productId === 0x8890) {
-            setKeyboardDevice(prev =>
-              prev.device !== workingDevice
-                ? {
-                    keyboard: makeKeyboard8890(),
-                    device: workingDevice,
-                  }
-                : prev
-            );
-          }
-        })
-        .catch(error =>
-          console.error("Error opening device:", workingDevice, error)
-        );
+      const savedLayout = loadSavedDeviceLayout(workingDevice);
+      if (savedLayout && savedLayout.rows > 0 && savedLayout.columns > 0) {
+        setSelectedLayout(savedLayout);
+      }
+
+      let cancelled = false;
+      const openDevice = (retries = 3) => {
+        workingDevice
+          .open()
+          .then(() => {
+            if (cancelled) {
+              return;
+            }
+            if ((workingDevice.productId & 0x884f) === workingDevice.productId) {
+              setKeyboardDevice(prev =>
+                prev.device !== workingDevice
+                  ? {
+                      keyboard: makeKeyboard884x(),
+                      device: workingDevice,
+                    }
+                  : prev
+              );
+            }
+            if (workingDevice.productId === 0x8890) {
+              setKeyboardDevice(prev =>
+                prev.device !== workingDevice
+                  ? {
+                      keyboard: makeKeyboard8890(),
+                      device: workingDevice,
+                    }
+                  : prev
+              );
+            }
+          })
+          .catch(error => {
+            if (!cancelled && retries > 0) {
+              setTimeout(() => openDevice(retries - 1), 250);
+            } else if (!cancelled) {
+              console.error("Error opening device:", workingDevice, error);
+            }
+          });
+      };
+      openDevice();
+      return () => {
+        cancelled = true;
+        void workingDevice.close();
+      };
     }
     return () => {
       void workingDevice.close();
@@ -450,7 +490,24 @@ export function App() {
           onAddDevice={() => scan(true)}
           layouts={layouts}
           selectedLayout={selectedLayout}
-          onSelectLayout={update => setSelectedLayout(update)}
+          onSelectLayout={update => {
+            setSelectedLayout(update);
+            if (currentDevice && update.rows > 0 && update.columns > 0) {
+              try {
+                const raw = localStorage.getItem(DEVICE_LAYOUTS_STORAGE_KEY);
+                const map = raw
+                  ? (JSON.parse(raw) as Record<string, KeyLayout>)
+                  : {};
+                map[deviceStorageKey(currentDevice)] = update;
+                localStorage.setItem(
+                  DEVICE_LAYOUTS_STORAGE_KEY,
+                  JSON.stringify(map)
+                );
+              } catch {
+                // ignore storage quota/privacy errors
+              }
+            }
+          }}
           keyboardDeviceType={keyboardDeviceType}
           userKeyboardDeviceType={userKeyboardDeviceType}
           onChangeKeyboardDeviceType={setUserKeyboardDeviceType}

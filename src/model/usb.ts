@@ -11,6 +11,26 @@ export const KNOWN_PRODUCT_IDS: Record<VendorId, number[]> = {
   0x1189: [0x8840, 0x8842, 0x8890],
 };
 
+export function getConfigurationReportId(
+  device: HIDDevice
+): number | undefined {
+  for (const collection of device.collections) {
+    if (!collection.outputReports) {
+      continue;
+    }
+    if (collection.outputReports.some(report => report.reportId === 3)) {
+      return 3;
+    }
+    if (
+      (collection.usagePage ?? 0) >= 0xff00 &&
+      collection.outputReports.some(report => report.reportId === 0)
+    ) {
+      return 0;
+    }
+  }
+  return undefined;
+}
+
 export async function scanForKeyboard(force: boolean = false) {
   if (navigator.hid === undefined) {
     console.error(
@@ -19,13 +39,9 @@ export async function scanForKeyboard(force: boolean = false) {
     return [];
   } else {
     const devices = await getOrRequestDevices(force);
-    return devices.filter(device => {
-      return device.collections.some(
-        collection =>
-          collection.outputReports &&
-          collection.outputReports.some(report => report.reportId === 3)
-      );
-    });
+    return devices.filter(
+      device => getConfigurationReportId(device) !== undefined
+    );
   }
 }
 
