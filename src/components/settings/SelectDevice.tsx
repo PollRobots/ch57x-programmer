@@ -63,7 +63,11 @@ export function SelectDevice({
             onSelectDevice(device);
           }
         }}
-        className="w-64 max-w-64 text-left"
+        className={twJoin(
+          "w-64 max-w-64 text-left",
+          selectedDevice === undefined &&
+            "rounded-lg bg-amber-50 ring-2 ring-amber-500/80 dark:bg-amber-950/40"
+        )}
         renderOption={(value, selected) => {
           const device = deviceOptions.find(
             option => option.value === value.value

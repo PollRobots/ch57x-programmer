@@ -14,8 +14,18 @@ export function useHidChange(onChange: (change: HidChange) => void): HidChange {
   );
 
   useEffect(() => {
-    const onConnect = () => change("Connected");
-    const onDisconnect = () => change("Disconnected");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = (next: HidChange) => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+      timer = setTimeout(() => {
+        timer = undefined;
+        change(next);
+      }, 150);
+    };
+    const onConnect = () => schedule("Connected");
+    const onDisconnect = () => schedule("Disconnected");
 
     if (navigator.hid === undefined) {
       startTransition(() => change("NotSupported"));
@@ -26,6 +36,9 @@ export function useHidChange(onChange: (change: HidChange) => void): HidChange {
     navigator.hid.addEventListener("disconnect", onDisconnect);
 
     return () => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
       navigator.hid.removeEventListener("connect", onConnect);
       navigator.hid.removeEventListener("disconnect", onDisconnect);
     };

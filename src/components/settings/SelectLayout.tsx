@@ -58,12 +58,19 @@ export function SelectLayout({
         ({ layout }) =>
           layout.rows === selectedLayout.rows &&
           layout.columns === selectedLayout.columns
-      ) ?? {
-        value: "0.none",
-        layout: { rows: 0, columns: 0 },
-        label: "Unknown",
-      },
-    [layoutOptions, selectedLayout]
+      ) ??
+      (selectedLayout.rows > 0 && selectedLayout.columns > 0
+        ? {
+            value: `${selectedLayout.columns}x${selectedLayout.rows}`,
+            layout: selectedLayout,
+            label: `${selectedLayout.columns}×${selectedLayout.rows} + ${encoders}`,
+          }
+        : {
+            value: "0.none",
+            layout: { rows: 0, columns: 0 },
+            label: "Unknown",
+          }),
+    [layoutOptions, selectedLayout, encoders]
   );
 
   return (
@@ -82,7 +89,11 @@ export function SelectLayout({
             onSelectLayout(layout);
           }
         }}
-        className="w-64 max-w-64 text-left"
+        className={twJoin(
+          "w-64 max-w-64 text-left",
+          selectedLayoutOption.value === "0.none" &&
+            "rounded-lg bg-amber-50 ring-2 ring-amber-500/80 dark:bg-amber-950/40"
+        )}
         renderOption={(current, selected) => {
           const layout = layoutOptions.find(
             option => current.value === option.value

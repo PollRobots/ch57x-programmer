@@ -45,6 +45,7 @@ export function useKeyboardDevice({
     UNKNOWN_KEYBOARD_DEVICE
   );
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
   const [errors, setErrors] = useState<Error[]>([]);
   const pendingBindings = useRef<KeyBinding[]>([]);
   const [keyBindings, setKeyBindings] = useState<KeyBinding[]>([]);
@@ -135,7 +136,7 @@ export function useKeyboardDevice({
   const [_inTransition, startTransition] = useTransition();
 
   const readDeviceType = useCallback(() => {
-    if (!device || pending) {
+    if (!device || pendingRef.current) {
       return;
     }
     if (!keyboard.capabilities.readConfiguration) {
@@ -151,13 +152,17 @@ export function useKeyboardDevice({
       }
       return;
     }
+    pendingRef.current = true;
     setPending(true);
     const packet = makeBuffer(keyboard.getDeviceType());
     device
       .sendReport(reportId, packet)
       .catch(error => setErrors(prev => [...prev, error]))
-      .finally(() => setPending(false));
-  }, [keyboard, device, pending, reportId]);
+      .finally(() => {
+        pendingRef.current = false;
+        setPending(false);
+      });
+  }, [keyboard, device, reportId]);
 
   const onDeviceChange = useCallback(
     (device: HIDDevice | undefined) => {
