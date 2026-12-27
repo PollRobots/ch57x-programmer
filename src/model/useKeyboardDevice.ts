@@ -16,6 +16,8 @@ import {
   UNKNOWN_KEYBOARD_DEVICE,
 } from "./keyboard";
 
+import { getConfigurationReportId } from "./usb"
+
 export type KeyboardDevice = {
   keyboard: Keyboard;
   device?: HIDDevice;
@@ -47,6 +49,7 @@ export function useKeyboardDevice({
   const pendingBindings = useRef<KeyBinding[]>([]);
   const [keyBindings, setKeyBindings] = useState<KeyBinding[]>([]);
   const pauseUpdate = useRef<boolean>(false);
+  const reportId = device ? (getConfigurationReportId(device) ?? 3) : 3;
 
   const defaultBindings = useMemo(() => {
     const defaultBindings: KeyBinding[] = [];
@@ -151,10 +154,10 @@ export function useKeyboardDevice({
     setPending(true);
     const packet = makeBuffer(keyboard.getDeviceType());
     device
-      .sendReport(3, packet)
+      .sendReport(reportId, packet)
       .catch(error => setErrors(prev => [...prev, error]))
       .finally(() => setPending(false));
-  }, [keyboard, device, pending]);
+  }, [keyboard, device, pending, reportId]);
 
   const onDeviceChange = useCallback(
     (device: HIDDevice | undefined) => {
@@ -233,13 +236,13 @@ export function useKeyboardDevice({
 
     setPending(true);
     device
-      .sendReport(3, makeBuffer(keyboard.readConfig(0)))
-      .then(() => device.sendReport(3, makeBuffer(keyboard.readConfig(1))))
-      .then(() => device.sendReport(3, makeBuffer(keyboard.readConfig(2))))
-      .then(() => device.sendReport(3, makeBuffer(keyboard.readConfig(3))))
+      .sendReport(reportId, makeBuffer(keyboard.readConfig(0)))
+      .then(() => device.sendReport(reportId, makeBuffer(keyboard.readConfig(1))))
+      .then(() => device.sendReport(reportId, makeBuffer(keyboard.readConfig(2))))
+      .then(() => device.sendReport(reportId, makeBuffer(keyboard.readConfig(3))))
       .catch(error => setErrors(prev => [...prev, error]))
       .finally(() => setPending(false));
-  }, [keyboard, device, pending]);
+  }, [keyboard, device, pending, reportId]);
 
   const writeKeyBindings = useCallback(
     async (bindings: KeyBinding[]): Promise<boolean> => {
@@ -291,7 +294,7 @@ export function useKeyboardDevice({
         );
 
         for (const packet of packets) {
-          await device.sendReport(3, makeBuffer(packet));
+          await device.sendReport(reportId, makeBuffer(packet));
         }
         return true;
       } finally {
@@ -305,6 +308,7 @@ export function useKeyboardDevice({
       updateKeyBindings,
       keyboard,
       pending,
+      reportId,
     ]
   );
 
